@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { MotionConfig } from "framer-motion";
 import AccessibilityPanel from "@/components/AccessibilityPanel";
 import AppSidebar from "@/components/AppSidebar";
+import { DEFAULT_AVATAR_RAW } from "@/data/profileAvatars";
 
 const A11Y_STORAGE_KEY = "manual-nao-a11y";
 
@@ -32,7 +33,14 @@ export function useAppShell() {
   return context;
 }
 
-export default function AppShell({ children, viewerName, isAdmin }) {
+export default function AppShell({
+  children,
+  viewerId = null,
+  viewerName,
+  isAdmin,
+  initialProgress = null,
+  initialAvatarRaw = null,
+}) {
   const pathname = usePathname();
   const [darkMode, setDarkMode] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -41,7 +49,72 @@ export default function AppShell({ children, viewerName, isAdmin }) {
   const [accessibility, setAccessibilityState] = useState(defaultAccessibility);
   const [rulerY, setRulerY] = useState(null);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [progressByModule, setProgressByModule] = useState(() => initialProgress ?? {});
+  const [avatarRaw, setAvatarRaw] = useState(() => initialAvatarRaw || DEFAULT_AVATAR_RAW);
   const previousPath = useRef(pathname);
+
+  const saveModuleProgress = useCallback(async (moduleId, progress, quizScore) => {
+    if (!viewerId) return false;
+    let previousState;
+    setProgressByModule((current) => {
+      previousState = current;
+      return {
+        ...current,
+        [moduleId]: {
+          progress,
+          quizScore: quizScore === null || quizScore === undefined ? undefined : quizScore,
+        },
+      };
+    });
+
+    try {
+      const response = await fetch("/api/user-state/progress", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ moduleId, progress, quizScore }),
+      });
+      if (!response.ok) {
+        if (previousState) setProgressByModule(previousState);
+        return false;
+      }
+      return true;
+    } catch {
+      if (previousState) setProgressByModule(previousState);
+      return false;
+    }
+  }, [viewerId]);
+
+  const saveAvatar = useCallback(async (value) => {
+    const nextRaw = JSON.stringify(value);
+    if (!viewerId) {
+      setAvatarRaw(nextRaw);
+      return true;
+    }
+
+    let previousRaw;
+    setAvatarRaw((current) => {
+      previousRaw = current;
+      return nextRaw;
+    });
+
+    try {
+      const response = await fetch("/api/user-state/avatar", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ avatar: value }),
+      });
+      if (!response.ok) {
+        if (previousRaw !== undefined) setAvatarRaw(previousRaw);
+        return false;
+      }
+      const data = await response.json();
+      if (data?.avatarRaw) setAvatarRaw(data.avatarRaw);
+      return true;
+    } catch {
+      if (previousRaw !== undefined) setAvatarRaw(previousRaw);
+      return false;
+    }
+  }, [viewerId]);
 
   const showSidebar = !SIDEBAR_HIDDEN_ROUTES.has(pathname);
 
@@ -259,6 +332,10 @@ export default function AppShell({ children, viewerName, isAdmin }) {
     speakText,
     stopSpeaking,
     isSpeaking: activeSpeaking,
+    progressByModule,
+    saveModuleProgress,
+    avatarRaw,
+    saveAvatar,
   }), [
     darkMode,
     isAdmin,
@@ -270,6 +347,10 @@ export default function AppShell({ children, viewerName, isAdmin }) {
     speakText,
     stopSpeaking,
     activeSpeaking,
+    progressByModule,
+    saveModuleProgress,
+    avatarRaw,
+    saveAvatar,
   ]);
 
   const rulerTopStyle =

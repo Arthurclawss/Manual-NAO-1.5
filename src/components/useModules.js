@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+import { useAppShell } from "@/components/AppShell";
 import { getInitialModules, loadModules, MODULE_STORAGE_EVENT, MODULE_STORAGE_KEY } from "@/data/moduleContent";
 
 function subscribe(update) {
@@ -16,5 +17,19 @@ function subscribe(update) {
 }
 
 export function useModules() {
-  return useSyncExternalStore(subscribe, loadModules, getInitialModules);
+  const { progressByModule } = useAppShell();
+  const baseModules = useSyncExternalStore(subscribe, loadModules, getInitialModules);
+
+  return useMemo(() => {
+    if (!progressByModule) return baseModules;
+    return baseModules.map((module) => {
+      const entry = progressByModule[module.id];
+      if (!entry) return module;
+      return {
+        ...module,
+        progress: entry.progress ?? 0,
+        quizScore: entry.quizScore,
+      };
+    });
+  }, [baseModules, progressByModule]);
 }

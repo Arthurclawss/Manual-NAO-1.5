@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import {
   Check,
   Move,
@@ -12,38 +12,14 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
+import { useAppShell } from "@/components/AppShell";
 import {
-  AVATAR_CHANGE_EVENT,
-  AVATAR_STORAGE_KEY,
-  DEFAULT_AVATAR_RAW,
   PRESET_AVATARS,
   parseAvatarValue,
-  saveAvatarValue,
 } from "@/data/profileAvatars";
 
 const PREVIEW_SIZE = 224;
 const OUTPUT_SIZE = 256;
-
-function subscribeAvatar(callback) {
-  window.addEventListener("storage", callback);
-  window.addEventListener(AVATAR_CHANGE_EVENT, callback);
-  return () => {
-    window.removeEventListener("storage", callback);
-    window.removeEventListener(AVATAR_CHANGE_EVENT, callback);
-  };
-}
-
-function getAvatarSnapshot() {
-  try {
-    return window.localStorage.getItem(AVATAR_STORAGE_KEY) || DEFAULT_AVATAR_RAW;
-  } catch {
-    return DEFAULT_AVATAR_RAW;
-  }
-}
-
-function getServerSnapshot() {
-  return DEFAULT_AVATAR_RAW;
-}
 
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -60,12 +36,8 @@ function clampOffset(value, dispSize) {
 }
 
 export default function UserAvatar({ size = "lg", editable = false }) {
-  const rawAvatar = useSyncExternalStore(
-    subscribeAvatar,
-    getAvatarSnapshot,
-    getServerSnapshot
-  );
-  const avatar = parseAvatarValue(rawAvatar);
+  const { avatarRaw, saveAvatar } = useAppShell();
+  const avatar = parseAvatarValue(avatarRaw);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const fileInputRef = useRef(null);
@@ -156,7 +128,7 @@ export default function UserAvatar({ size = "lg", editable = false }) {
     dragStateRef.current = null;
   }
 
-  function applyCroppedPhoto() {
+  async function applyCroppedPhoto() {
     const imgEl = cropImgRef.current;
     if (!imgEl || !cropDraft) return;
 
@@ -174,7 +146,7 @@ export default function UserAvatar({ size = "lg", editable = false }) {
 
     ctx.drawImage(imgEl, drawX, drawY, drawW, drawH);
     const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-    saveAvatarValue({ type: "photo", dataUrl });
+    await saveAvatar({ type: "photo", dataUrl });
     setCropDraft(null);
     setPickerOpen(false);
   }
@@ -248,7 +220,7 @@ export default function UserAvatar({ size = "lg", editable = false }) {
                       title={item.label}
                       aria-label={`Ícone ${item.label}`}
                       onClick={() => {
-                        saveAvatarValue({ type: "preset", id: item.id });
+                        saveAvatar({ type: "preset", id: item.id });
                         setPickerOpen(false);
                       }}
                       className={`h-11 rounded-xl bg-gradient-to-br ${item.gradient} text-white flex items-center justify-center transition-transform hover:scale-105 ${
@@ -284,7 +256,7 @@ export default function UserAvatar({ size = "lg", editable = false }) {
                   <button
                     type="button"
                     onClick={() => {
-                      saveAvatarValue({ type: "preset", id: "robot" });
+                      saveAvatar({ type: "preset", id: "robot" });
                       setPickerOpen(false);
                     }}
                     className="w-full py-2 px-3 rounded-xl border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"

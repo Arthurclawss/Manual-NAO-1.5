@@ -199,7 +199,7 @@ function normalizeModules(modules) {
   return defaultModules.map((defaults, index) => {
     const stored = saved.get(defaults.id)
     const previous = previousModules[index]
-    const lesson = { ...defaults, ...stored, route: defaults.route }
+    const lesson = { ...defaults, ...stored, route: defaults.route, progress: 0, quizScore: undefined }
     for (const field of ['tag', 'title', 'summary', 'intro']) {
       if (typeof stored?.[field] === 'string' && withoutAccents(stored[field]) === withoutAccents(previous[field])) {
         lesson[field] = defaults[field]

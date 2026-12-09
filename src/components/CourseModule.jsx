@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Award, Bot, CheckCircle2, FileDown, RotateCcw } from "lucide-react";
-import { getModulePrerequisite, isModuleCompleted, loadModules, saveModules } from "@/data/moduleContent";
+import { getModulePrerequisite, isModuleCompleted } from "@/data/moduleContent";
 import { lessons } from "@/data/lessons";
 import { moduleQuizzes, QUIZ_PASS_SCORE, scoreQuiz } from "@/data/moduleQuizzes";
 import { LessonActivity, LessonHeader, LessonIndex } from "@/components/LessonStudy";
@@ -78,7 +78,7 @@ function renderContentBlock(block, index) {
 
 export default function CourseModule({ id }) {
   const router = useRouter();
-  const { isAdmin } = useAppShell();
+  const { isAdmin, saveModuleProgress } = useAppShell();
   const modules = useModules();
   const courseModule = modules.find((item) => item.id === id);
   const prerequisite = isAdmin ? null : getModulePrerequisite(modules, id);
@@ -88,17 +88,15 @@ export default function CourseModule({ id }) {
   const quiz = moduleQuizzes[id];
   const sections = courseModule.sections.map((section, index) => ({ ...section, id: `leitura-${index + 1}` }));
 
-  function updateModuleProgress(answers) {
+  async function updateModuleProgress(answers) {
     const score = answers === null ? null : scoreQuiz(quiz, answers);
     if (answers !== null && (score === null || score < QUIZ_PASS_SCORE)) return;
-    const latestModules = loadModules();
-    if (!isAdmin && getModulePrerequisite(latestModules, id)) return;
+    if (!isAdmin && getModulePrerequisite(modules, id)) return;
 
-    const updated = latestModules.map((item) =>
-      item.id === id ? { ...item, progress: score === null ? 0 : 100, quizScore: score } : item
-    );
-    saveModules(updated);
-    if (score !== null) requestAnimationFrame(() => document.getElementById("completed-module")?.focus());
+    const saved = await saveModuleProgress(id, score === null ? 0 : 100, score);
+    if (saved && score !== null) {
+      requestAnimationFrame(() => document.getElementById("completed-module")?.focus());
+    }
   }
 
   if (prerequisite) {
